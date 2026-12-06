@@ -1,0 +1,136 @@
+Main program
+START
+  DISPLAY "Power Outage Reporting System"
+  CALL Login() RETURNING role
+  REPEAT
+    DISPLAY "1 Report outage  2 Search  3 Update repair  4 Summary  5 Exit"
+    INPUT choice
+    IF choice = 1 THEN
+      CALL ReportOutage()
+    ELSE IF choice = 2 THEN
+      CALL SearchReports()
+    ELSE IF choice = 3 THEN
+      IF role = "Technician" THEN
+        CALL UpdateRepair()
+      ELSE
+        DISPLAY "Only technicians can update repairs"
+      END IF
+    ELSE IF choice = 4 THEN
+      IF role = "Administrator" THEN
+        CALL SummaryReport()
+      ELSE
+        DISPLAY "Only administrators can see the summary"
+      END IF
+    ELSE IF choice <> 5 THEN
+      DISPLAY "Invalid choice, try again"
+    END IF
+  UNTIL choice = 5
+  DISPLAY "Goodbye"
+END
+
+Module : Accounts
+FUNCTION Register()
+  INPUT name, phone, password
+  IF name = "" OR phone = "" OR password = "" THEN
+    DISPLAY "Please fill in all fields"
+    RETURN
+  END IF
+  IF phoneExists(phone) THEN
+    DISPLAY "This phone number is already registered"
+    RETURN
+  END IF
+  SAVE user(name, phone, password, role = "Customer")
+  DISPLAY "Registration successful"
+END FUNCTION
+
+FUNCTION Login()
+  SET tries = 0
+  WHILE tries < 3
+    INPUT username, password
+    IF credentialsAreCorrect(username, password) THEN
+      RETURN getRole(username)
+    ELSE
+      tries = tries + 1
+      DISPLAY "Wrong username or password"
+    END IF
+  END WHILE
+  DISPLAY "Too many attempts. Account locked."
+  STOP
+END FUNCTION
+
+Modules 2 and 3: Report outage and assign technician
+FUNCTION ReportOutage()
+  INPUT area, street, faultType
+  IF area = "" OR street = "" OR faultType = "" THEN
+    DISPLAY "Please fill in all fields"
+    RETURN
+  END IF
+  IF openTicketExists(area, street, faultType) THEN
+    DISPLAY "This fault has already been reported"
+    RETURN
+  END IF
+  SET ticketID = createTicketID()
+  SAVE ticket(ticketID, area, street, faultType, dateTime, status = "Reported")
+  IF faultType = "Fallen wire" THEN
+    SET priority = "High"
+  ELSE
+    SET priority = "Normal"
+  END IF
+  CALL AssignTechnician(ticketID, area, priority)
+  DISPLAY "Report received. Your ticket number is", ticketID
+END FUNCTION
+
+FUNCTION AssignTechnician(ticketID, area, priority)
+  SET technician = findNearestTechnician(area)
+  IF technician = NONE THEN
+    DISPLAY "No technician free now. Report is waiting."
+    RETURN
+  END IF
+  ASSIGN technician TO ticketID
+  SET ticket.status = "Assigned"
+  SEND SMS to technician AND customer
+END FUNCTION
+
+Modules 4, 5 and 6: Repair update, search and summary
+FUNCTION UpdateRepair()
+  INPUT ticketID, newStatus
+  IF NOT ticketExists(ticketID) THEN
+    DISPLAY "Ticket not found"
+    RETURN
+  END IF
+  IF newStatus <> "In Repair" AND newStatus <> "Fixed" THEN
+    DISPLAY "Invalid status"
+    RETURN
+  END IF
+  SET ticket.status = newStatus
+  SEND SMS to customer with newStatus
+  DISPLAY "Status updated"
+END FUNCTION
+
+FUNCTION SearchReports()
+  INPUT area, statusFilter
+  SET count = 0
+  FOR EACH report IN allReports
+    IF report.area = area AND report.status = statusFilter THEN
+      DISPLAY report.ticketID, report.street, report.faultType
+      count = count + 1
+    END IF
+  END FOR
+  IF count = 0 THEN
+    DISPLAY "No reports found"
+  ELSE
+    DISPLAY "Total reports:", count
+  END IF
+END FUNCTION
+
+FUNCTION SummaryReport()
+  SET reported = 0, assigned = 0, inRepair = 0, fixed = 0
+  FOR EACH report IN allReports
+    IF report.status = "Reported" THEN reported = reported + 1
+    ELSE IF report.status = "Assigned" THEN assigned = assigned + 1
+    ELSE IF report.status = "In Repair" THEN inRepair = inRepair + 1
+    ELSE fixed = fixed + 1
+    END IF
+  END FOR
+  DISPLAY reported, assigned, inRepair, fixed
+END FUNCTION
