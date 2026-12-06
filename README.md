@@ -68,6 +68,8 @@ Design complete (algorithms, pseudocode, flowcharts, module and IPO design). Not
 Team: Group 7
 | Name   |      Student ID |
  Daniel Borbor| 905006593
- Edward Emmanuel Juma Sandi|905005696
+ Edward Emmanuel Juma Sandi|905006596
+ Emerson Kamara| 905006594
+ Aina B C E Davies |
 Licence
 Design and code: MIT Licence. Documents: CC BY 4.0. 
